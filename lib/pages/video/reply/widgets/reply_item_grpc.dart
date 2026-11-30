@@ -1270,6 +1270,9 @@ class ReplyItemGrpc extends StatelessWidget {
     required bool isSubReply,
   }) {
     late final message = item.content.message;
+    final memberName = item.member.name.isNotEmpty
+        ? item.member.name
+        : item.memberV2.basic.name;
     final ownerMid = Int64(Accounts.main.mid);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -1473,6 +1476,25 @@ class ReplyItemGrpc extends StatelessWidget {
           leading: const Icon(Icons.copy_outlined, size: 19),
           title: Text('自由复制', style: style),
         ),
+        if (memberName.isNotEmpty)
+          ListTile(
+            onTap: () {
+              final dialogContext = Navigator.of(context).context;
+              Get.back();
+              _showAddMemberFilterDialog(
+                dialogContext,
+                memberName: memberName,
+                onAdded: () {
+                  if (ReplyGrpc.needRemoveGrpc(item)) {
+                    onDelete?.call();
+                  }
+                },
+              );
+            },
+            minLeadingWidth: 0,
+            leading: const Icon(Icons.filter_alt_outlined, size: 19),
+            title: Text('过滤用户名', style: style),
+          ),
         ListTile(
           onTap: () {
             Get.back();

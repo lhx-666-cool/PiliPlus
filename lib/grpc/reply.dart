@@ -12,11 +12,24 @@ abstract final class ReplyGrpc {
   static bool antiGoodsReply = Pref.antiGoodsReply;
   static var blockAtOnlyReply = Pref.blockAtOnlyReply;
   static var blockReplyAtCount = Pref.blockReplyAtCount;
-  static RegExp replyRegExp = RegExp(
-    Pref.banWordForReply,
-    caseSensitive: false,
-  );
+  static RegExp replyRegExp = tryCompileRegExp(Pref.banWordForReply);
   static bool enableFilter = replyRegExp.pattern.isNotEmpty;
+  static RegExp replyMemberRegExp = tryCompileRegExp(
+    Pref.banWordForReplyMember,
+  );
+  static bool enableMemberFilter = replyMemberRegExp.pattern.isNotEmpty;
+
+  static RegExp tryCompileRegExp(
+    String pattern, {
+    bool caseSensitive = false,
+  }) {
+    if (pattern.isEmpty) return RegExp('');
+    try {
+      return RegExp(pattern, caseSensitive: caseSensitive);
+    } catch (_) {
+      return RegExp('');
+    }
+  }
 
   // static Future replyInfo({required int rpid}) {
   //   return _request(
@@ -96,12 +109,21 @@ abstract final class ReplyGrpc {
         reply.content.atNameToMid.length >= blockReplyAtCount!;
   }
 
+  static bool _matchMemberName(ReplyInfo reply) {
+    if (!enableMemberFilter) return false;
+    final name = reply.member.name.isNotEmpty
+        ? reply.member.name
+        : reply.memberV2.basic.name;
+    return name.isNotEmpty && replyMemberRegExp.hasMatch(name);
+  }
+
   static bool needRemoveGrpc(ReplyInfo reply) {
     return GlobalData().blackMids.contains(reply.mid.toInt()) ||
         _blockReplyAtCount(reply) ||
         _blockAtOnlyReply(reply) ||
         (antiGoodsReply && _needRemoveGoodGrpc(reply)) ||
-        (enableFilter && replyRegExp.hasMatch(reply.content.message));
+        (enableFilter && replyRegExp.hasMatch(reply.content.message)) ||
+        _matchMemberName(reply);
   }
 
   static Future<LoadingState<MainListReply>> mainList({

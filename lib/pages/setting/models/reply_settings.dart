@@ -96,6 +96,14 @@ List<SettingsModel> get replySettings => [
       ReplyGrpc.enableFilter = value.pattern.isNotEmpty;
     },
   ),
+  getBanWordModel(
+    title: '评论用户名关键词过滤',
+    key: SettingBoxKey.banWordForReplyMember,
+    onChanged: (value) {
+      ReplyGrpc.replyMemberRegExp = value;
+      ReplyGrpc.enableMemberFilter = value.pattern.isNotEmpty;
+    },
+  ),
   NormalModel(
     title: '线程式评论折叠阈值',
     getSubtitle: () => '当前：「${Pref.foldDepth}」，0为不折叠',

@@ -111,3 +111,67 @@ void showReplyCopyDialog(
     ),
   );
 }
+
+void _showAddMemberFilterDialog(
+  BuildContext context, {
+  required String memberName,
+  required VoidCallback onAdded,
+}) {
+  String editValue = RegExp.escape(memberName);
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      constraints: Style.dialogFixedConstraints,
+      title: const Text('过滤用户名关键词'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('将添加到「评论用户名关键词过滤」，可修改为部分关键词：'),
+          TextFormField(
+            autofocus: true,
+            initialValue: editValue,
+            onChanged: (value) => editValue = value,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: Text(
+            '取消',
+            style: TextStyle(color: ColorScheme.of(context).outline),
+          ),
+        ),
+        TextButton(
+          onPressed: () {
+            if (editValue.isEmpty) {
+              SmartDialog.showToast('关键词不能为空');
+              return;
+            }
+            final existing = ReplyGrpc.replyMemberRegExp.pattern;
+            final filter = existing.isEmpty
+                ? editValue
+                : existing.endsWith('|')
+                ? '$existing$editValue'
+                : '$existing|$editValue';
+            final RegExp regExp;
+            try {
+              regExp = RegExp(filter, caseSensitive: false);
+            } catch (e) {
+              SmartDialog.showToast('正则表达式格式错误: $e');
+              return;
+            }
+            Get.back();
+            ReplyGrpc.replyMemberRegExp = regExp;
+            ReplyGrpc.enableMemberFilter = regExp.pattern.isNotEmpty;
+            GStorage.setting.put(SettingBoxKey.banWordForReplyMember, filter);
+            SmartDialog.showToast('已保存');
+            onAdded();
+          },
+          child: const Text('确认'),
+        ),
+      ],
+    ),
+  );
+}

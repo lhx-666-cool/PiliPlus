@@ -152,3 +152,7 @@ dist
 test*
 !/test/
 !/test/**
+
+# Local keystore secrets
+keystore_secrets.txt
+*.keystore
