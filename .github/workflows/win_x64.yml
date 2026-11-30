@@ -20,11 +20,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Read Flutter version
+        id: flutter-version
+        shell: pwsh
+        run: |
+          $match = Select-String -Path pubspec.yaml -Pattern '^\s*flutter:\s*[''"]?([^\s''"#]+)' | Select-Object -First 1
+          if (-not $match) { throw "Flutter version not found in pubspec.yaml" }
+          "version=$($match.Matches[0].Groups[1].Value)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Setup flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version-file: pubspec.yaml
+          flutter-version: ${{ steps.flutter-version.outputs.version }}
 
       - name: Add fastforge and Inno Setup
         run: |
