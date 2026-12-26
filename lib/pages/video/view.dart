@@ -66,6 +66,7 @@ import 'package:PiliPlus/services/shutdown_timer_service.dart'
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/extension/context_ext.dart';
+import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
@@ -232,7 +233,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final positions = videoDetailController.nestedScrollController.positions;
     if (positions.isNotEmpty) {
       final position = positions.single as NestedScrollPosition;
-      if (status.isPlaying) position.localJumpTo(0);
+      if (status.isPlaying) {
+        final offset = videoDetailController.videoHeight - position.pixels;
+        if (offset.toPrecision(2) <
+            videoDetailController.minVideoHeight.toPrecision(2)) {
+          position.localJumpTo(0.0);
+        }
+      }
       position.applyContentDimensions(
         position.minScrollExtent,
         position.maxScrollExtent + videoDetailController.lastPinnedHeight,
@@ -504,13 +511,17 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         : kToolbarHeight;
   }
 
-  List<Widget> _headerSliverBuilder(bool isPipMode) {
+  List<Widget> _headerSliverBuilder(bool isPipMode, bool isFullScreen) {
     return [
       VideoHeader(
         padding: padding,
-        isVertical: videoDetailController.isVertical.value,
+        ratio: videoDetailController.ratio,
+        isVertical:
+            videoDetailController.isVertical.value ||
+            videoDetailController.verticalLayout,
         isFullScreen: isFullScreen || !isPortrait || isPipMode,
         callback: videoDetailController.onSetVideoConstraints,
+        controller: videoDetailController.nestedScrollController,
         child: videoPlayer(),
       ),
     ];
@@ -529,7 +540,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         controller: videoDetailController.nestedScrollController,
         scrollBehavior: const NoOverscrollIndicator(),
         pinnedHeaderSliverHeightBuilder: _pinnedHeaderSliverHeightBuilder,
-        headerSliverBuilder: (_, _) => _headerSliverBuilder(isPipMode),
+        headerSliverBuilder: (_, _) =>
+            _headerSliverBuilder(isPipMode, isFullScreen),
         body: MiniScaffold(
           key: videoDetailController.childKey,
           body: Column(
