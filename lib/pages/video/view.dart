@@ -49,6 +49,7 @@ import 'package:PiliPlus/pages/video/widgets/intro_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
 import 'package:PiliPlus/pages/video/widgets/player_menu_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/player_overlay_layout.dart';
+import 'package:PiliPlus/pages/video/widgets/player_tab_bar.dart';
 import 'package:PiliPlus/pages/video/widgets/video_cover_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/video_header.dart';
 import 'package:PiliPlus/pages/video/widgets/video_layout.dart';
@@ -162,6 +163,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     introController = _initIntroCtr();
 
+    videoDetailController.playOwner = (
+      tag: heroTag,
+      type: introController.runtimeType,
+    );
     _setPlayCallBack();
 
     if (videoDetailController.removeSafeArea) {
@@ -213,7 +218,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void _setPlayCallBack() {
     PlPlayerController.setPlayCallBack(
       playCallBack,
-      playOwner: (tag: heroTag, type: introController.runtimeType),
+      playOwner: videoDetailController.playOwner,
     );
   }
 
@@ -322,7 +327,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     plPlayerController
       ..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
-    if (plPlayerController.preInitPlayer) {
+    if (plPlayerController.preInitPlayer &&
+        plPlayerController.videoPlayerController != null) {
       if (plPlayerController.autoEnterFullScreen) {
         plPlayerController.triggerFullScreen();
       }
@@ -522,7 +528,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         isFullScreen: isFullScreen || !isPortrait || isPipMode,
         callback: videoDetailController.onSetVideoConstraints,
         controller: videoDetailController.nestedScrollController,
-        child: videoPlayer(),
+        child: videoPlayer(isPipMode),
       ),
     ];
   }
@@ -582,7 +588,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     if (videoDetailController.playedTime == null) {
       icon = Icons.play_arrow_rounded;
       playStat = '立即';
-    } else if (plPlayerController!.isCompleted) {
+    } else if (plPlayerController?.isCompleted == true) {
       icon = CustomIcons.replay_rounded;
       playStat = '重新';
     } else {
@@ -675,7 +681,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         return;
       }
     }
-    if (plPlayerController == null ||
+    if (plPlayerController?.processing == true) return;
+    if (plPlayerController?.videoPlayerController == null ||
         videoDetailController.playedTime == null) {
       handlePlay();
     } else {
@@ -809,7 +816,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   );
 
   Widget plPlayer({
-    bool isPipMode = false,
+    required bool isPipMode,
   }) => popScope(
     key: videoDetailController.videoPlayerKey,
     canPop:
@@ -897,7 +904,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         return VideoLayout(
           layoutType: layoutType,
           appBar: removeAppBar(isFullScreen) ? null : appBar,
-          player: videoPlayer(),
+          player: videoPlayer(isPipMode),
           body: MiniScaffold(
             key: videoDetailController.childKey,
             body: ScaffoldLayout(
@@ -1093,79 +1100,41 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       );
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: theme.dividerColor.withValues(alpha: 0.1),
-          ),
+    return PlayerTabBarLayout(
+      tabsLength: tabs.length,
+      dividerColor: theme.dividerColor.withValues(alpha: 0.1),
+      tabbar: tabs.isNotEmpty ? tabBar() : null,
+      sendBtn: TextButton(
+        style: const ButtonStyle(padding: WidgetStatePropertyAll(.zero)),
+        onPressed: videoDetailController.showShootDanmakuSheet,
+        child: Text(
+          '发弹幕',
+          softWrap: false,
+          overflow: .visible,
+          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
         ),
       ),
-      child: SizedBox(
-        height: 45,
-        child: Row(
-          children: [
-            if (tabs.isEmpty)
-              const Spacer()
-            else
-              Expanded(
-                child: Align(
-                  alignment: .centerLeft,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: 96.0 * tabs.length),
-                    child: tabBar(),
-                  ),
-                ),
-              ),
-            SizedBox(
-              height: 32,
-              child: TextButton(
-                style: const ButtonStyle(
-                  padding: WidgetStatePropertyAll(.zero),
-                ),
-                onPressed: videoDetailController.showShootDanmakuSheet,
-                child: Text(
-                  '发弹幕',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
+      dmBtn: Obx(
+        () {
+          final ctr = videoDetailController.plPlayerController;
+          final enableShowDanmaku = ctr.enableShowDanmaku.value;
+          return IconButton(
+            onPressed: () {
+              final newVal = !enableShowDanmaku;
+              ctr.enableShowDanmaku.value = newVal;
+              if (!ctr.tempPlayerConf) {
+                GStorage.setting.put(SettingBoxKey.enableShowDanmaku, newVal);
+              }
+            },
+            icon: Icon(
+              size: 22,
+              enableShowDanmaku ? CustomIcons.dm_on : CustomIcons.dm_off,
+              color: enableShowDanmaku
+                  ? colorScheme.secondary
+                  : colorScheme.outline,
             ),
-            SizedBox.square(
-              dimension: 38,
-              child: Obx(
-                () {
-                  final ctr = videoDetailController.plPlayerController;
-                  final enableShowDanmaku = ctr.enableShowDanmaku.value;
-                  return IconButton(
-                    onPressed: () {
-                      final newVal = !enableShowDanmaku;
-                      ctr.enableShowDanmaku.value = newVal;
-                      if (!ctr.tempPlayerConf) {
-                        GStorage.setting.put(
-                          SettingBoxKey.enableShowDanmaku,
-                          newVal,
-                        );
-                      }
-                    },
-                    icon: Icon(
-                      size: 22,
-                      enableShowDanmaku
-                          ? CustomIcons.dm_on
-                          : CustomIcons.dm_off,
-                      color: enableShowDanmaku
-                          ? colorScheme.secondary
-                          : colorScheme.outline,
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(width: 14),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -1223,7 +1192,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return const SizedBox.shrink();
   }
 
-  Widget videoPlayer() {
+  Widget videoPlayer(bool isPipMode) {
     final isFullScreen = this.isFullScreen;
 
     Widget? overlay;
@@ -1241,7 +1210,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           child: ColoredBox(color: Colors.black, isAntiAlias: false),
         ),
 
-        plPlayer(),
+        plPlayer(isPipMode: isPipMode),
 
         Obx(_buildManualPlay),
 
@@ -1475,7 +1444,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         videoDetailController.watchLaterTitle,
                         style: TextStyle(
                           color: colorScheme.onSecondaryContainer,
-                          fontWeight: .bold,
+                          fontWeight: theme.bold,
                           letterSpacing: 0.2,
                         ),
                       ),
